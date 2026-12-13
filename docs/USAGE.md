@@ -390,7 +390,7 @@ Nothing to do beyond the configuration: install, enable the features you need, a
 ordinary services (autowiring aliases each interface to your class when it is the only implementation). Inject
 `PerMinuteRateLimiter` / `SafeInternalRedirect` or their interfaces in controllers. Hosts written before 1.10.0 on
 `TenantAccessCheckerInterface`, `RateLimitProviderInterface` or `CspSourceProviderInterface` keep working unchanged;
-the container build reports a deprecation for each such service (see [UPGRADING](UPGRADING.md#unreleased)).
+the container build reports a deprecation for each such service (see [UPGRADING](UPGRADING.md#to-1101)).
 
 ### DDD host
 

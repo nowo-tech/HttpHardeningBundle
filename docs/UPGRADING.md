@@ -3,6 +3,7 @@
 ## Table of contents
 
 - [Unreleased](#unreleased)
+- [To 1.10.1](#to-1101)
 - [To 1.10.0](#to-1100)
   - [Deprecations (removed in 2.0)](#deprecations-removed-in-20)
   - [Migration](#migration)
@@ -24,6 +25,14 @@
 - [First install](#first-install)
 
 ## Unreleased
+
+## To 1.10.1
+
+From **1.10.0**:
+
+```bash
+composer update nowo-tech/http-hardening-bundle
+```
 
 ## To 1.10.0
 
