@@ -16,6 +16,7 @@ Root key: `nowo_http_hardening`.
 - [safe_urls](#safe_urls)
 - [web_profiler](#web_profiler)
 - [rate_limit](#rate_limit)
+- [Runtime settings (REQ-RUNTIME-004)](#runtime-settings-req-runtime-004)
 
 ## security_headers
 
@@ -236,3 +237,23 @@ nowo_http_hardening:
                 methods: [POST]
                 limit_provider: App\RateLimit\IngestLimitFromSettings
 ```
+
+## Runtime settings (REQ-RUNTIME-004)
+
+No setting of this bundle can be stored in the database. Every key is a security header, a cache-control policy that protects private data, a rate limit, a host list or compile-time wiring, and all of them must be fixed before any database read: the headers and the trusted-hosts processor run at boot or on every request ahead of the firewall. The one value hosts switch at runtime, the per-rule request limit, already has its own hook: `rate_limit.rules.<name>.limit_provider`, which the host may back with its own setting store.
+
+| Key | Class | DB-capable | Why env-only |
+| --- | --- | --- | --- |
+| `security_headers.*` (`enabled`, `x_content_type_options`, `x_frame_options`, `referrer_policy`, `permissions_policy`, `cross_origin_resource_policy`, `hsts_enabled`, `hsts`, `hsts_skip_loopback`) | security control | no | Response headers that protect every page; a stored value could weaken them. |
+| `anonymous_session_strip.*` (`enabled`, `session_cookie_name`, `public_route_name_prefixes`, `public_route_names`, `cache_control`) | security control / cache policy | no | Decides which responses may be cached without a session cookie. |
+| `csp.*` (`enabled`, `report_only`, `stamp_nonces`, `debug_relaxations`, `excluded_path_prefixes`, `nonce_free_style_path_prefixes`, per-directive base and extra sources) | security control | no | Content-Security-Policy; a stored source list could open script injection. |
+| `public_cache.*` (`enabled`, `page_route_name_prefixes`, `page_route_names`, `page_cache_control`, `file_route_names`, `file_cache_control`, `session_cookie_name`, `remember_me_cookie_name`) | cache-control policy | no | Decides which responses are shared-cacheable; a wrong value leaks private pages. |
+| `no_store.*` (`enabled`, `path_patterns`, `routes`) | security control | no | `Cache-Control: no-store, private` on sensitive routes. |
+| `route_headers.*` (`match`, `frame`, `referrer`, `robots`, `no_store`) | security control | no | Per-route framing, referrer, robots and no-store headers. |
+| `tenant_existence_mask.*` (`enabled`, `path_patterns`, `access_checker`, `priority`) | security control / wiring | no | Removes the 403/404 existence oracle; `access_checker` is a service id fixed at container build. |
+| `trusted_hosts.*` (`fallback_env`, `public_url_env`, `internal_hosts`, `local_environments`) | host list | no | Feeds `framework.trusted_hosts`, read at kernel boot, before the database exists. |
+| `canonical_host.*` (`enabled`, `base_url`, `status_code`) | host | no | Public base URL and redirect status; a stored host could turn the redirect into an open redirect. |
+| `safe_urls.twig_functions` | compile-time wiring | no | Registers Twig functions at build. |
+| `web_profiler.isolate_csp_handler` | compile-time wiring | no | Changes a service definition at build. |
+| `rate_limit.enabled`, `cache_pool`, `priority`, `rules.<name>.path_prefixes`, `path_patterns`, `methods`, `limit_per_minute` | rate limit / security control | no | Rate limits are env-only. The runtime value of one rule is the existing `limit_provider` hook, whose value replaces `limit_per_minute` on every request. |
+| `rate_limit.rules.<name>.limit_provider` | compile-time wiring | no | Service id fixed at container build. |
