@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- REQ-RUNTIME-004: CONFIGURATION.md lists every setting with its class and why it stays env-only. No setting is database-capable; the runtime per-rule limit stays the existing `limit_provider` hook.
+
 ## [1.10.1] - 2026-12-13
 
 ### Fixed
