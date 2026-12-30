@@ -270,13 +270,14 @@ No setting of this bundle can be stored in the database. Every key is a security
 | `rate_limit.rules.<name>.limit_provider` | string\|null | `null` | no | yes | compile-time wiring: service id, fixed when the container is built |
 
 **Named exceptions (REQ-RUNTIME-004 rule 6).** Hosts could already change these two controls at runtime, so they stay
-switchable. An exception from the host's service is not caught, so it never opens the control:
+switchable. The bundle does not catch an exception from the host's service:
 
 - **Request limit of a rule** (`RuleLimitProviderInterface` through `limit_provider`). When the provider throws, the
   request fails and does not reach the controller. **`0` or less turns the rule off**, by contract: the bundle cannot
   tell a wrong value from an intended one. When your stored value is missing or invalid, return your safe limit, not `0`.
 - **Extra CSP sources per request** (`CspSourceContributorInterface`). A service can only add sources to the directives
-  of the policy, not remove a directive. A source with whitespace, `;`, `,` or a control character is skipped. Any other
+  of the policy, not remove a directive. When it throws, the page is not served; Symfony answers its error page, which
+  may then have no policy. A source with whitespace, `;`, `,` or a control character is skipped. Any other
   source is accepted, so validate stored values: a wide source weakens the policy.
 
 They are the only exceptions of this bundle.
