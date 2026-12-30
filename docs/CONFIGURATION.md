@@ -240,20 +240,46 @@ nowo_http_hardening:
 
 ## Runtime settings (REQ-RUNTIME-004)
 
-No setting of this bundle can be stored in the database. Every key is a security header, a cache-control policy that protects private data, a rate limit, a host list or compile-time wiring, and all of them must be fixed before any database read: the headers and the trusted-hosts processor run at boot or on every request ahead of the firewall. The one value hosts switch at runtime, the per-rule request limit, already has its own hook: `rate_limit.rules.<name>.limit_provider`, which the host may back with its own setting store.
+No setting of this bundle can be stored in the database. Every key is a security header, a cache-control policy that protects private data, a rate limit, a host list or compile-time wiring, and all of them must work without a database read: the headers are set on every response, also when the database fails, and the trusted-hosts processor runs when the kernel boots. Two values already have a runtime hook that the host may back with its own setting store: see the named exceptions below the table.
 
-| Key | Class | DB-capable | Why env-only |
-| --- | --- | --- | --- |
-| `security_headers.*` (`enabled`, `x_content_type_options`, `x_frame_options`, `referrer_policy`, `permissions_policy`, `cross_origin_resource_policy`, `hsts_enabled`, `hsts`, `hsts_skip_loopback`) | security control | no | Response headers that protect every page; a stored value could weaken them. |
-| `anonymous_session_strip.*` (`enabled`, `session_cookie_name`, `public_route_name_prefixes`, `public_route_names`, `cache_control`) | security control / cache policy | no | Decides which responses may be cached without a session cookie. |
-| `csp.*` (`enabled`, `report_only`, `stamp_nonces`, `debug_relaxations`, `excluded_path_prefixes`, `nonce_free_style_path_prefixes`, per-directive base and extra sources) | security control | no | Content-Security-Policy; a stored source list could open script injection. |
-| `public_cache.*` (`enabled`, `page_route_name_prefixes`, `page_route_names`, `page_cache_control`, `file_route_names`, `file_cache_control`, `session_cookie_name`, `remember_me_cookie_name`) | cache-control policy | no | Decides which responses are shared-cacheable; a wrong value leaks private pages. |
-| `no_store.*` (`enabled`, `path_patterns`, `routes`) | security control | no | `Cache-Control: no-store, private` on sensitive routes. |
-| `route_headers.*` (`match`, `frame`, `referrer`, `robots`, `no_store`) | security control | no | Per-route framing, referrer, robots and no-store headers. |
-| `tenant_existence_mask.*` (`enabled`, `path_patterns`, `access_checker`, `priority`) | security control / wiring | no | Removes the 403/404 existence oracle; `access_checker` is a service id fixed at container build. |
-| `trusted_hosts.*` (`fallback_env`, `public_url_env`, `internal_hosts`, `local_environments`) | host list | no | Feeds `framework.trusted_hosts`, read at kernel boot, before the database exists. |
-| `canonical_host.*` (`enabled`, `base_url`, `status_code`) | host | no | Public base URL and redirect status; a stored host could turn the redirect into an open redirect. |
-| `safe_urls.twig_functions` | compile-time wiring | no | Registers Twig functions at build. |
-| `web_profiler.isolate_csp_handler` | compile-time wiring | no | Changes a service definition at build. |
-| `rate_limit.enabled`, `cache_pool`, `priority`, `rules.<name>.path_prefixes`, `path_patterns`, `methods`, `limit_per_minute` | rate limit / security control | no | Rate limits are env-only. The runtime value of one rule is the existing `limit_provider` hook, whose value replaces `limit_per_minute` on every request. |
-| `rate_limit.rules.<name>.limit_provider` | compile-time wiring | no | Service id fixed at container build. |
+| Key | Type | Default | Secret | Env-only | Why env-only |
+| --- | --- | --- | --- | --- | --- |
+| `security_headers.enabled`, `.hsts_enabled`, `.hsts_skip_loopback` | bool | `true` | no | yes | **security control**: response headers that protect every page; a stored value could switch them off |
+| `security_headers.x_content_type_options`, `.x_frame_options`, `.referrer_policy`, `.permissions_policy`, `.cross_origin_resource_policy`, `.hsts` | string | see [security_headers](#security_headers) | no | yes | **security control**: values of those headers; a stored value could weaken them |
+| `anonymous_session_strip.enabled`, `.session_cookie_name`, `.public_route_name_prefixes`, `.public_route_names`, `.cache_control` | bool / string / list / list / string | `false` / `PHPSESSID` / `[]` / `[]` / `public, max-age=120, must-revalidate` | no | yes | **security control**: decides which responses lose the session cookie and may be cached |
+| `csp.enabled`, `.report_only` | bool | `false` | no | yes | **security control**: whether the Content-Security-Policy exists and is enforced |
+| `csp.stamp_nonces`, `.debug_relaxations` | bool | `true` | no | yes | **security control**: nonce stamping and the `kernel.debug` relaxations of the policy |
+| `csp.excluded_path_prefixes`, `.nonce_free_style_path_prefixes` | list | `['/_wdt', '/_profiler']` / `[]` | no | yes | **security control**: paths without a policy or with a weaker one |
+| `csp.<directive>`, `csp.<directive>_extra` (14 directives) | list | see [csp](#csp) / `[]` | no | yes | **security control**: allowed sources; a stored list could open script injection |
+| `public_cache.enabled`, `.page_route_name_prefixes`, `.page_route_names`, `.file_route_names` | bool / list / list / list | `false` / `[]` / `[]` / `[]` | no | yes | **security control**: decides which responses are cacheable; a wrong value leaks private pages |
+| `public_cache.page_cache_control`, `.file_cache_control` | string | `private, max-age=120, must-revalidate` / `public, max-age=3600, must-revalidate` | no | yes | **security control**: cache policy of those responses |
+| `public_cache.session_cookie_name`, `.remember_me_cookie_name` | string | `PHPSESSID` / `REMEMBERME` | no | yes | **security control**: a request with one of these cookies opts out of `public_cache` |
+| `no_store.enabled`, `.path_patterns`, `.routes` | bool / list / list | `false` / `[]` / `[]` | no | yes | **security control**: `Cache-Control: no-store, private` on sensitive routes |
+| `route_headers[].match.route`, `.match.route_prefix`, `.match.path_prefix` | list | `[]` | no | yes | **security control**: which requests a rule covers; validated when the container is built |
+| `route_headers[].frame`, `.referrer`, `.robots`, `.no_store` | enum\|null / enum\|null / string\|null / bool | `null` / `null` / `null` / `false` | no | yes | **security control**: framing, referrer, robots and no-store headers per route |
+| `tenant_existence_mask.enabled`, `.path_patterns` | bool / list | `false` / `[]` | no | yes | **security control**: removes the 403/404 existence oracle |
+| `tenant_existence_mask.access_checker`, `.priority` | string\|null / int (≥ 2) | `null` / `16` | no | yes | compile-time wiring: service id and listener priority, fixed when the container is built |
+| `trusted_hosts.fallback_env`, `.public_url_env` | string | `TRUSTED_HOSTS` / `DEFAULT_URI` | no | yes | **security control**: names of the variables behind `framework.trusted_hosts`, read when the kernel boots |
+| `trusted_hosts.internal_hosts`, `.local_environments` | list | `['localhost', '127.0.0.1']` / `['dev', 'test']` | no | yes | **security control**: host allowlist and the environments that may run without one |
+| `canonical_host.enabled`, `.base_url`, `.status_code` | bool / string / enum | `false` / `''` / `301` | no | yes | **security control**: target of a redirect; a stored host could turn it into an open redirect |
+| `safe_urls.twig_functions` | bool | `false` | no | yes | compile-time wiring: registers Twig functions |
+| `web_profiler.isolate_csp_handler` | bool | `true` | no | yes | compile-time wiring: changes a service definition |
+| `rate_limit.enabled`, `.cache_pool`, `.priority` | bool / string / int | `false` / `cache.app` / `32` | no | yes | **security control** and compile-time wiring: the listener, its priority and the pool that holds the counters |
+| `rate_limit.rules.<name>.path_prefixes`, `.path_patterns`, `.methods` | list | `[]` | no | yes | **security control**: which requests a rule covers; validated when the container is built |
+| `rate_limit.rules.<name>.limit_per_minute` | int (≥ 0) | `60` | no | yes | **security control**: request limit; the host may replace it at runtime through `limit_provider`, whose value is read on every matching request |
+| `rate_limit.rules.<name>.limit_provider` | string\|null | `null` | no | yes | compile-time wiring: service id, fixed when the container is built |
+
+**Named exceptions (REQ-RUNTIME-004 rule 6).** Hosts could already change these two controls at runtime, so they stay
+switchable. The bundle does not catch an exception from the host's service:
+
+- **Request limit of a rule** (`RuleLimitProviderInterface` through `limit_provider`). When the provider throws, the
+  request fails and does not reach the controller. **`0` or less turns the rule off**, by contract: the bundle cannot
+  tell a wrong value from an intended one. When your stored value is missing or invalid, return your safe limit, not `0`.
+- **Extra CSP sources per request** (`CspSourceContributorInterface`). A service can only add sources to the directives
+  of the policy, not remove a directive. When it throws, the page is not served; Symfony answers its error page, which
+  may then have no policy. A source with whitespace, `;`, `,` or a control character is skipped. Any other
+  source is accepted, so validate stored values: a wide source weakens the policy.
+
+They are the only exceptions of this bundle.
+
+The bundle owns no secret.
