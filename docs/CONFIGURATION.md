@@ -240,7 +240,7 @@ nowo_http_hardening:
 
 ## Runtime settings (REQ-RUNTIME-004)
 
-No setting of this bundle can be stored in the database. Every key is a security header, a cache-control policy that protects private data, a rate limit, a host list or compile-time wiring, and all of them must work without a database read: the headers are set on every response, also when the database fails, and the trusted-hosts processor runs when the kernel boots. The one value hosts switch at runtime, the per-rule request limit, already has its own hook: `rate_limit.rules.<name>.limit_provider`, which the host may back with its own setting store.
+No setting of this bundle can be stored in the database. Every key is a security header, a cache-control policy that protects private data, a rate limit, a host list or compile-time wiring, and all of them must work without a database read: the headers are set on every response, also when the database fails, and the trusted-hosts processor runs when the kernel boots. Two values already have a runtime hook that the host may back with its own setting store: see the named exceptions below the table.
 
 | Key | Type | Default | Secret | Env-only | Why env-only |
 | --- | --- | --- | --- | --- | --- |
@@ -268,5 +268,17 @@ No setting of this bundle can be stored in the database. Every key is a security
 | `rate_limit.rules.<name>.path_prefixes`, `.path_patterns`, `.methods` | list | `[]` | no | yes | **security control**: which requests a rule covers; validated when the container is built |
 | `rate_limit.rules.<name>.limit_per_minute` | int (≥ 0) | `60` | no | yes | **security control**: request limit; the host may replace it at runtime through `limit_provider`, whose value is read on every matching request |
 | `rate_limit.rules.<name>.limit_provider` | string\|null | `null` | no | yes | compile-time wiring: service id, fixed when the container is built |
+
+**Named exceptions (REQ-RUNTIME-004 rule 6).** Hosts could already change these two controls at runtime, so they stay
+switchable. An exception from the host's service is not caught, so it never opens the control:
+
+- **Request limit of a rule** (`RuleLimitProviderInterface` through `limit_provider`). When the provider throws, the
+  request fails and does not reach the controller. **`0` or less turns the rule off**, by contract: the bundle cannot
+  tell a wrong value from an intended one. When your stored value is missing or invalid, return your safe limit, not `0`.
+- **Extra CSP sources per request** (`CspSourceContributorInterface`). A service can only add sources to the directives
+  of the policy, not remove a directive. A source with whitespace, `;`, `,` or a control character is skipped. Any other
+  source is accepted, so validate stored values: a wide source weakens the policy.
+
+They are the only exceptions of this bundle.
 
 The bundle owns no secret.
