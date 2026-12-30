@@ -23,6 +23,7 @@ use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Dumper\PhpDumper;
+use Symfony\Component\DependencyInjection\Exception\EnvNotFoundException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
@@ -30,6 +31,7 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
 
+use function array_column;
 use function uniqid;
 
 /**
@@ -166,6 +168,86 @@ final class EnvSwitchesTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{string, array<string, mixed>, string, int, class-string}>
+     */
+    public static function literalNumbers(): iterable
+    {
+        yield 'tenant_existence_mask.priority' => ['tenant_existence_mask', ['path_patterns' => ['#^/p/([^/]+)#'], 'access_checker' => 'request_stack'], 'priority', 20, TenantExistenceMaskSubscriber::class];
+        yield 'canonical_host.status_code' => ['canonical_host', ['base_url' => 'https://example.com'], 'status_code', 308, CanonicalHostRedirectSubscriber::class];
+        yield 'rate_limit.priority' => ['rate_limit', ['rules' => ['login' => ['path_prefixes' => ['/login'], 'limit_per_minute' => 1]]], 'priority', 40, RateLimitSubscriber::class];
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @param class-string         $service
+     */
+    #[DataProvider('literalNumbers')]
+    public function testANumberReadByTheBuildTakesALiteral(string $section, array $options, string $key, int $literal, string $service): void
+    {
+        $definition = $this->compile([$section => ['enabled' => true, $key => $literal] + $options])->getDefinition($service);
+        self::assertContains($literal, [...$definition->getArguments(), ...array_column($definition->getTag('kernel.event_listener'), 'priority')]);
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('"nowo_http_hardening.'.$section.'.'.$key.'" must be a literal integer');
+        $this->compile([$section => ['enabled' => true, $key => '%env(int:NOWO_TEST_SWITCH)%'] + $options]);
+    }
+
+    public function testAPriorityWithoutEffectIsNotRefused(): void
+    {
+        $container = $this->compile([
+            'tenant_existence_mask' => ['enabled' => false, 'priority' => '%env(int:NOWO_TEST_SWITCH)%'],
+            'rate_limit' => ['enabled' => false, 'priority' => '%env(int:NOWO_TEST_SWITCH)%'],
+        ]);
+
+        self::assertFalse($container->hasDefinition(TenantExistenceMaskSubscriber::class));
+        self::assertFalse($container->hasDefinition(RateLimitSubscriber::class));
+    }
+
+    public function testAParameterThatHoldsALiteralCounts(): void
+    {
+        self::assertTrue($this->compile(['csp' => ['enabled' => '%app.on%']])->hasDefinition(ContentSecurityPolicySubscriber::class));
+    }
+
+    /**
+     * `%app.switch%` holds `%env(bool:…)%`: the same as writing the variable in the key.
+     */
+    public function testAParameterThatHoldsAVariableCountsAsTheVariable(): void
+    {
+        $class = $this->dump(['csp' => ['enabled' => true, 'report_only' => '%app.switch%']], ContentSecurityPolicySubscriber::class);
+        self::assertTrue($this->respond($class, ContentSecurityPolicySubscriber::class)->headers->has('Content-Security-Policy'));
+        self::setVariable('1');
+        self::assertTrue($this->respond($class, ContentSecurityPolicySubscriber::class)->headers->has('Content-Security-Policy-Report-Only'));
+
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('"nowo_http_hardening.csp.enabled" must be a literal true or false');
+        $this->compile(['csp' => ['enabled' => '%app.switch%']]);
+    }
+
+    public function testAnUndefinedVariableFailsWhenTheListenerIsBuilt(): void
+    {
+        $class = $this->dump(['csp' => ['enabled' => true, 'report_only' => self::PLACEHOLDER]], ContentSecurityPolicySubscriber::class);
+        self::setVariable(null);
+
+        $this->expectException(EnvNotFoundException::class);
+        $this->respond($class, ContentSecurityPolicySubscriber::class);
+    }
+
+    public function testUnrecognisedTextInAVariableCountsAsFalse(): void
+    {
+        $class = $this->dump(['security_headers' => ['hsts_enabled' => self::PLACEHOLDER, 'hsts_skip_loopback' => false]], SecurityHeadersSubscriber::class);
+        self::setVariable('ture');
+
+        self::assertFalse($this->respond($class, SecurityHeadersSubscriber::class)->headers->has('Strict-Transport-Security'));
+    }
+
+    public function testANegativeLimitFromTheEnvironmentTurnsTheRuleOff(): void
+    {
+        $class = $this->dump(['rate_limit' => ['enabled' => true, 'rules' => ['login' => ['path_prefixes' => ['/login'], 'limit_per_minute' => '%env(int:NOWO_TEST_SWITCH)%']]]], RateLimitSubscriber::class);
+        self::setVariable('-1');
+
+        self::assertSame([null, null], $this->requestTwice($class));
+    }
+
+    /**
      * The form documented in USAGE.md, with the variable used by this option only (Symfony refuses to dump a container
      * that holds an environment variable nothing uses).
      */
@@ -192,6 +274,7 @@ final class EnvSwitchesTest extends TestCase
             $container->setParameter('app.switch', self::PLACEHOLDER);
             $container->setParameter('app.number', '%env(int:NOWO_TEST_SWITCH)%');
         }
+        $container->setParameter('app.on', true);
         $container->register('request_stack', RequestStack::class);
         $container->register('cache.app', ArrayAdapter::class);
         $container->registerExtension(new NowoHttpHardeningExtension());

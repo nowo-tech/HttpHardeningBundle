@@ -38,6 +38,7 @@ use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Twig\Extension\AbstractExtension;
 
 use function is_bool;
+use function is_int;
 use function is_string;
 use function sprintf;
 
@@ -65,6 +66,12 @@ final class NowoHttpHardeningExtension extends Extension
             'safe_urls.twig_functions' => $config['safe_urls']['twig_functions'],
             'web_profiler.isolate_csp_handler' => $config['web_profiler']['isolate_csp_handler'],
         ]);
+        // Read by the build too, but only when their feature is on.
+        self::assertLiteralIntegers(array_filter([
+            'tenant_existence_mask.priority' => false !== $config['tenant_existence_mask']['enabled'] ? $config['tenant_existence_mask']['priority'] : null,
+            'canonical_host.status_code' => false !== $config['canonical_host']['enabled'] ? $config['canonical_host']['status_code'] : null,
+            'rate_limit.priority' => false !== $config['rate_limit']['enabled'] ? $config['rate_limit']['priority'] : null,
+        ], static fn (mixed $value): bool => null !== $value));
 
         $headers = $config['security_headers'];
         if ($headers['enabled']) {
@@ -283,7 +290,7 @@ final class NowoHttpHardeningExtension extends Extension
         $definition->addTag('kernel.event_listener', [
             'event' => 'kernel.exception',
             'method' => 'onException',
-            'priority' => (int) $mask['priority'],
+            'priority' => $mask['priority'],
         ]);
         $container->setDefinition(TenantExistenceMaskSubscriber::class, $definition);
     }
@@ -315,7 +322,7 @@ final class NowoHttpHardeningExtension extends Extension
 
         $definition = new Definition(CanonicalHostRedirectSubscriber::class);
         $definition->setArgument('$publicBaseUrl', (string) $canonical['base_url']);
-        $definition->setArgument('$statusCode', (int) $canonical['status_code']);
+        $definition->setArgument('$statusCode', $canonical['status_code']);
         $definition->addTag('kernel.event_listener', [
             'event' => 'kernel.request',
             'method' => '__invoke',
@@ -396,7 +403,7 @@ final class NowoHttpHardeningExtension extends Extension
         $definition->addTag('kernel.event_listener', [
             'event' => 'kernel.request',
             'method' => '__invoke',
-            'priority' => (int) $rateLimit['priority'],
+            'priority' => $rateLimit['priority'],
         ]);
         $container->setDefinition(RateLimitSubscriber::class, $definition);
     }
@@ -414,7 +421,23 @@ final class NowoHttpHardeningExtension extends Extension
     {
         foreach ($switches as $path => $value) {
             if (!is_bool($value)) {
-                throw new InvalidConfigurationException(sprintf('"%s.%s" must be a literal true or false: it is read while the container is built, so an environment variable such as "%%env(bool:NAME)%%" cannot change it. To set it per environment, use when@<env> or config/packages/<env>/.', Configuration::ALIAS, $path));
+                throw new InvalidConfigurationException(sprintf('"%s.%s" must be a literal true or false (or a %%parameter%% that holds one): it is read while the container is built, so an environment variable such as "%%env(bool:NAME)%%" cannot change it. To set it per environment, use when@<env> or config/packages/<env>/.', Configuration::ALIAS, $path));
+            }
+        }
+    }
+
+    /**
+     * The same for numbers: an environment placeholder would count as 0, and Symfony skips the range rules of the tree.
+     *
+     * @param array<string, mixed> $numbers path below the root key => processed value
+     *
+     * @throws InvalidConfigurationException
+     */
+    private static function assertLiteralIntegers(array $numbers): void
+    {
+        foreach ($numbers as $path => $value) {
+            if (!is_int($value)) {
+                throw new InvalidConfigurationException(sprintf('"%s.%s" must be a literal integer (or a %%parameter%% that holds one), not an environment variable such as "%%env(int:NAME)%%": it is checked and used while the container is built. To set it per environment, use when@<env> or config/packages/<env>/.', Configuration::ALIAS, $path));
             }
         }
     }

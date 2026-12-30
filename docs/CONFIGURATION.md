@@ -241,10 +241,12 @@ nowo_http_hardening:
 
 ## Switches and environment variables
 
-| Switches | `%env(bool:NAME)%` |
+| Keys | As an environment variable |
 | --- | --- |
-| `csp.report_only`, `csp.stamp_nonces`, `csp.debug_relaxations`, `security_headers.hsts_enabled`, `security_headers.hsts_skip_loopback`, `route_headers[].no_store`, `rate_limit.enabled` | Accepted; the variable is read at run time |
-| `security_headers.enabled`, `anonymous_session_strip.enabled`, `csp.enabled`, `public_cache.enabled`, `no_store.enabled`, `tenant_existence_mask.enabled`, `canonical_host.enabled`, `safe_urls.twig_functions`, `web_profiler.isolate_csp_handler` | Refused: configuration file only, literal `true` or `false`. They decide which services exist, so they are read while the container is built. Use `when@<env>` or `config/packages/<env>/` to change one per environment |
+| `csp.report_only`, `csp.stamp_nonces`, `csp.debug_relaxations`, `security_headers.hsts_enabled`, `security_headers.hsts_skip_loopback`, `route_headers[].no_store`, `rate_limit.enabled` | Accepted; the variable is read at run time. It must be defined in every environment; text that is not a boolean means `false` |
+| `rate_limit.rules.<name>.limit_per_minute` | `%env(int:NAME)%` accepted, read at run time. A variable with 0 or a negative number turns the rule off (a negative literal is refused by the build) |
+| `security_headers.enabled`, `anonymous_session_strip.enabled`, `csp.enabled`, `public_cache.enabled`, `no_store.enabled`, `tenant_existence_mask.enabled`, `canonical_host.enabled`, `safe_urls.twig_functions`, `web_profiler.isolate_csp_handler` | Refused: configuration file only, literal `true` or `false`, or a `%parameter%` that holds one. They decide which services exist, so they are read while the container is built. Use `when@<env>` or `config/packages/<env>/` to change one per environment |
+| `tenant_existence_mask.priority`, `canonical_host.status_code`, `rate_limit.priority` | Refused: literal integer, or a `%parameter%` that holds one |
 
 "Env-only" in the table below means "never read from the database"; this table says which switches take an environment
 variable.

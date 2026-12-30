@@ -37,11 +37,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   build (`Environment variables "bool:NAME" are never used`) or, when the application used the same expression
   somewhere else, the value of the variable was not taken into account.
 - **`rate_limit.rules.<name>.limit_per_minute` as `%env(int:NAME)%`** follows the variable at run time, in the same way
-  (`0` still turns the rule off).
+  (`0`, or a negative number in the variable, turns the rule off).
 - **Switches that need a literal value say so.** `security_headers.enabled`, `anonymous_session_strip.enabled`,
   `csp.enabled`, `public_cache.enabled`, `no_store.enabled`, `tenant_existence_mask.enabled`, `canonical_host.enabled`,
   `safe_urls.twig_functions` and `web_profiler.isolate_csp_handler` are read while the container is built: an environment
-  variable there now stops the build with a message that names the key. See [UPGRADING](UPGRADING.md#unreleased).
+  variable there now stops the build with a message that names the key. A literal, or a `%parameter%` that holds a
+  literal, works as before. See [UPGRADING](UPGRADING.md#unreleased).
+- **Numbers that need a literal value say so.** `tenant_existence_mask.priority` and `rate_limit.priority` as an
+  environment variable counted as `0`, after the firewall, and the range check of the first did not run. When their
+  feature is on, the build now stops with a message that names the key. `canonical_host.status_code` was already
+  refused; its message is clearer.
 
 ### Documentation
 
