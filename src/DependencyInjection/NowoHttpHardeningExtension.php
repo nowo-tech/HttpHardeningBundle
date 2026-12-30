@@ -27,6 +27,7 @@ use Nowo\HttpHardeningBundle\RateLimit\PerMinuteRateLimiterInterface;
 use Nowo\HttpHardeningBundle\Security\TenantAccessCheckerInterface;
 use Nowo\HttpHardeningBundle\Twig\CspNonceExtension;
 use Nowo\HttpHardeningBundle\Twig\SafeUrlExtension;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -36,7 +37,9 @@ use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Twig\Extension\AbstractExtension;
 
+use function is_bool;
 use function is_string;
+use function sprintf;
 
 /**
  * @author Héctor Franco Aceituno <hectorfranco@nowo.tech>
@@ -50,6 +53,18 @@ final class NowoHttpHardeningExtension extends Extension
     public function load(array $configs, ContainerBuilder $container): void
     {
         $config = $this->processConfiguration(new Configuration(), $configs);
+        // Every other boolean ends up in a service argument without a cast, so an environment variable counts.
+        self::assertLiteralBooleans([
+            'security_headers.enabled' => $config['security_headers']['enabled'],
+            'anonymous_session_strip.enabled' => $config['anonymous_session_strip']['enabled'],
+            'csp.enabled' => $config['csp']['enabled'],
+            'public_cache.enabled' => $config['public_cache']['enabled'],
+            'no_store.enabled' => $config['no_store']['enabled'],
+            'tenant_existence_mask.enabled' => $config['tenant_existence_mask']['enabled'],
+            'canonical_host.enabled' => $config['canonical_host']['enabled'],
+            'safe_urls.twig_functions' => $config['safe_urls']['twig_functions'],
+            'web_profiler.isolate_csp_handler' => $config['web_profiler']['isolate_csp_handler'],
+        ]);
 
         $headers = $config['security_headers'];
         if ($headers['enabled']) {
@@ -59,9 +74,9 @@ final class NowoHttpHardeningExtension extends Extension
             $definition->setArgument('$referrerPolicy', (string) $headers['referrer_policy']);
             $definition->setArgument('$permissionsPolicy', (string) $headers['permissions_policy']);
             $definition->setArgument('$crossOriginResourcePolicy', (string) $headers['cross_origin_resource_policy']);
-            $definition->setArgument('$hstsEnabled', (bool) $headers['hsts_enabled']);
+            $definition->setArgument('$hstsEnabled', $headers['hsts_enabled']);
             $definition->setArgument('$hsts', (string) $headers['hsts']);
-            $definition->setArgument('$hstsSkipLoopback', (bool) $headers['hsts_skip_loopback']);
+            $definition->setArgument('$hstsSkipLoopback', $headers['hsts_skip_loopback']);
             $definition->addTag('kernel.event_listener', [
                 'event' => 'kernel.response',
                 'method' => '__invoke',
@@ -96,7 +111,7 @@ final class NowoHttpHardeningExtension extends Extension
         $this->loadSafeUrls($config['safe_urls'], $container);
         $this->loadRateLimit($config['rate_limit'], $container);
 
-        $container->setParameter(WebProfilerCspHandlerPass::ENABLED_PARAMETER, (bool) $config['web_profiler']['isolate_csp_handler']);
+        $container->setParameter(WebProfilerCspHandlerPass::ENABLED_PARAMETER, $config['web_profiler']['isolate_csp_handler']);
     }
 
     /**
@@ -137,9 +152,9 @@ final class NowoHttpHardeningExtension extends Extension
         $definition->setArgument('$extraSources', $extras);
         $definition->setArgument('$sourceProviders', new TaggedIteratorArgument(CspSourceProviderInterface::TAG));
         $definition->setArgument('$excludedPathPrefixes', array_values(array_map(strval(...), (array) $csp['excluded_path_prefixes'])));
-        $definition->setArgument('$stampNonces', (bool) $csp['stamp_nonces']);
-        $definition->setArgument('$debugRelaxations', (bool) $csp['debug_relaxations']);
-        $definition->setArgument('$reportOnly', (bool) $csp['report_only']);
+        $definition->setArgument('$stampNonces', $csp['stamp_nonces']);
+        $definition->setArgument('$debugRelaxations', $csp['debug_relaxations']);
+        $definition->setArgument('$reportOnly', $csp['report_only']);
         $definition->setArgument('$nonceFreeStylePathPrefixes', array_values(array_map(strval(...), (array) $csp['nonce_free_style_path_prefixes'])));
         $definition->setArgument('$sourceContributors', new TaggedIteratorArgument(CspSourceContributorInterface::CONTRIBUTOR_TAG));
         $definition->addTag('kernel.event_listener', [
@@ -229,7 +244,7 @@ final class NowoHttpHardeningExtension extends Extension
                 'frame' => null === $rule['frame'] ? null : (string) $rule['frame'],
                 'referrer' => null === $rule['referrer'] ? null : (string) $rule['referrer'],
                 'robots' => null === $rule['robots'] ? null : (string) $rule['robots'],
-                'no_store' => (bool) $rule['no_store'],
+                'no_store' => $rule['no_store'],
             ];
         }
 
@@ -340,7 +355,7 @@ final class NowoHttpHardeningExtension extends Extension
         // The test suite always has symfony/rate-limiter.
         // @codeCoverageIgnoreStart
         if (!$this->classAvailable(RateLimiterFactory::class)) {
-            if (true === $rateLimit['enabled']) {
+            if (false !== $rateLimit['enabled']) {
                 throw new LogicException('nowo_http_hardening.rate_limit.enabled requires symfony/rate-limiter (composer require symfony/rate-limiter).');
             }
 
@@ -353,7 +368,8 @@ final class NowoHttpHardeningExtension extends Extension
         $container->setDefinition(PerMinuteRateLimiter::class, $limiter);
         $container->setAlias(PerMinuteRateLimiterInterface::class, PerMinuteRateLimiter::class);
 
-        if (true !== $rateLimit['enabled']) {
+        // An environment variable is only known at run time: the subscriber is registered and reads it there.
+        if (false === $rateLimit['enabled']) {
             return;
         }
 
@@ -376,12 +392,31 @@ final class NowoHttpHardeningExtension extends Extension
         $definition->setArgument('$rules', $rules);
         $definition->setArgument('$limitProviders', $providers);
         $definition->setArgument('$eventDispatcher', new Reference('event_dispatcher', ContainerBuilder::NULL_ON_INVALID_REFERENCE));
+        $definition->setArgument('$enabled', $rateLimit['enabled']);
         $definition->addTag('kernel.event_listener', [
             'event' => 'kernel.request',
             'method' => '__invoke',
             'priority' => (int) $rateLimit['priority'],
         ]);
         $container->setDefinition(RateLimitSubscriber::class, $definition);
+    }
+
+    /**
+     * Refuses an environment placeholder in a switch that decides what is registered: while the container is built the
+     * placeholder is a non-empty string, never the value of the variable. Not a `validate()` rule of the tree: Symfony
+     * skips those for placeholders.
+     *
+     * @param array<string, mixed> $switches path below the root key => processed value
+     *
+     * @throws InvalidConfigurationException
+     */
+    private static function assertLiteralBooleans(array $switches): void
+    {
+        foreach ($switches as $path => $value) {
+            if (!is_bool($value)) {
+                throw new InvalidConfigurationException(sprintf('"%s.%s" must be a literal true or false: it is read while the container is built, so an environment variable such as "%%env(bool:NAME)%%" cannot change it. To set it per environment, use when@<env> or config/packages/<env>/.', Configuration::ALIAS, $path));
+            }
+        }
     }
 
     /**

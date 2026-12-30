@@ -16,6 +16,7 @@ Root key: `nowo_http_hardening`.
 - [safe_urls](#safe_urls)
 - [web_profiler](#web_profiler)
 - [rate_limit](#rate_limit)
+- [Switches and environment variables](#switches-and-environment-variables)
 - [Runtime settings (REQ-RUNTIME-004)](#runtime-settings-req-runtime-004)
 
 ## security_headers
@@ -237,6 +238,16 @@ nowo_http_hardening:
                 methods: [POST]
                 limit_provider: App\RateLimit\IngestLimitFromSettings
 ```
+
+## Switches and environment variables
+
+| Switches | `%env(bool:NAME)%` |
+| --- | --- |
+| `csp.report_only`, `csp.stamp_nonces`, `csp.debug_relaxations`, `security_headers.hsts_enabled`, `security_headers.hsts_skip_loopback`, `route_headers[].no_store`, `rate_limit.enabled` | Accepted; the variable is read at run time |
+| `security_headers.enabled`, `anonymous_session_strip.enabled`, `csp.enabled`, `public_cache.enabled`, `no_store.enabled`, `tenant_existence_mask.enabled`, `canonical_host.enabled`, `safe_urls.twig_functions`, `web_profiler.isolate_csp_handler` | Refused: configuration file only, literal `true` or `false`. They decide which services exist, so they are read while the container is built. Use `when@<env>` or `config/packages/<env>/` to change one per environment |
+
+"Env-only" in the table below means "never read from the database"; this table says which switches take an environment
+variable.
 
 ## Runtime settings (REQ-RUNTIME-004)
 

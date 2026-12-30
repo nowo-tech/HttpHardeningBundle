@@ -26,6 +26,32 @@
 
 ## Unreleased
 
+Nothing to do when every switch of `nowo_http_hardening` is a literal `true` or `false`. Look for `%env(` in your
+configuration of the bundle:
+
+- **`csp.report_only`, `csp.stamp_nonces`, `csp.debug_relaxations`, `security_headers.hsts_enabled`,
+  `security_headers.hsts_skip_loopback`, `route_headers[].no_store`, `rate_limit.enabled`:** the variable now decides.
+  Check its value in each environment before you deploy. With `CSP_REPORT_ONLY=0` the policy is enforced
+  (`Content-Security-Policy` instead of `Content-Security-Policy-Report-Only`), with `rate_limit.enabled` at 1 the rules
+  start to answer 429, and a header switch at 0 stops that header. `rate_limit.enabled` as an environment variable also
+  needs at least one rule and `symfony/rate-limiter`, whatever the variable says.
+- **`security_headers.enabled`, `anonymous_session_strip.enabled`, `csp.enabled`, `public_cache.enabled`,
+  `no_store.enabled`, `tenant_existence_mask.enabled`, `canonical_host.enabled`, `safe_urls.twig_functions`,
+  `web_profiler.isolate_csp_handler`:** the build stops with `"nowo_http_hardening.csp.enabled" must be a literal true or
+  false`. Until now these switches counted as `true` whatever the variable said. Write the value you want, per
+  environment if needed:
+
+```yaml
+nowo_http_hardening:
+    csp:
+        enabled: true
+
+when@dev:
+    nowo_http_hardening:
+        csp:
+            enabled: false
+```
+
 ## To 1.10.1
 
 From **1.10.0**:
