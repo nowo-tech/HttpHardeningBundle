@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `rate_limit.enabled` accept `%env(bool:NAME)%` and follow the variable at run time. Before, the container did not
   build (`Environment variables "bool:NAME" are never used`) or, when the application used the same expression
   somewhere else, the value of the variable was not taken into account.
+- **`rate_limit.rules.<name>.limit_per_minute` as `%env(int:NAME)%`** follows the variable at run time, in the same way
+  (`0` still turns the rule off).
 - **Switches that need a literal value say so.** `security_headers.enabled`, `anonymous_session_strip.enabled`,
   `csp.enabled`, `public_cache.enabled`, `no_store.enabled`, `tenant_existence_mask.enabled`, `canonical_host.enabled`,
   `safe_urls.twig_functions` and `web_profiler.isolate_csp_handler` are read while the container is built: an environment

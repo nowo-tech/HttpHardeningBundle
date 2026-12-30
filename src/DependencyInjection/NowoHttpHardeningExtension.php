@@ -380,7 +380,7 @@ final class NowoHttpHardeningExtension extends Extension
                 'path_prefixes' => array_values(array_map(strval(...), (array) $rule['path_prefixes'])),
                 'path_patterns' => array_values(array_map(strval(...), (array) $rule['path_patterns'])),
                 'methods' => array_values(array_map(strval(...), (array) $rule['methods'])),
-                'limit_per_minute' => (int) $rule['limit_per_minute'],
+                'limit_per_minute' => $rule['limit_per_minute'],
             ];
             if (is_string($rule['limit_provider']) && '' !== $rule['limit_provider']) {
                 $providers[(string) $name] = new Reference($rule['limit_provider']);

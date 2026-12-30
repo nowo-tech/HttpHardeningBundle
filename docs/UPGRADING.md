@@ -35,6 +35,7 @@ configuration of the bundle:
   (`Content-Security-Policy` instead of `Content-Security-Policy-Report-Only`), with `rate_limit.enabled` at 1 the rules
   start to answer 429, and a header switch at 0 stops that header. `rate_limit.enabled` as an environment variable also
   needs at least one rule and `symfony/rate-limiter`, whatever the variable says.
+- **`rate_limit.rules.<name>.limit_per_minute`** as `%env(int:NAME)%`: the number in the variable now applies.
 - **`security_headers.enabled`, `anonymous_session_strip.enabled`, `csp.enabled`, `public_cache.enabled`,
   `no_store.enabled`, `tenant_existence_mask.enabled`, `canonical_host.enabled`, `safe_urls.twig_functions`,
   `web_profiler.isolate_csp_handler`:** the build stops with `"nowo_http_hardening.csp.enabled" must be a literal true or

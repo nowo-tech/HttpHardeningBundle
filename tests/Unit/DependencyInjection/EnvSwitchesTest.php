@@ -116,6 +116,15 @@ final class EnvSwitchesTest extends TestCase
         self::assertSame([null, Response::HTTP_TOO_MANY_REQUESTS], $this->requestTwice($this->dump(['rate_limit' => ['enabled' => true, 'rules' => $rules]], RateLimitSubscriber::class)));
     }
 
+    public function testRateLimitNumberFromTheEnvironment(): void
+    {
+        $class = $this->dump(['rate_limit' => ['enabled' => true, 'rules' => ['login' => ['path_prefixes' => ['/login'], 'limit_per_minute' => '%env(int:NOWO_TEST_SWITCH)%']]]], RateLimitSubscriber::class);
+
+        self::assertSame([null, null], $this->requestTwice($class), 'A limit of 0 turns the rule off.');
+        self::setVariable('1');
+        self::assertSame([null, Response::HTTP_TOO_MANY_REQUESTS], $this->requestTwice($class));
+    }
+
     public function testRateLimitFromTheEnvironmentNeedsRules(): void
     {
         $this->expectException(InvalidConfigurationException::class);
@@ -181,6 +190,7 @@ final class EnvSwitchesTest extends TestCase
             // The same expression used by the host application: without a second use, Symfony's dumper stops on a
             // variable that a cast dropped; with one, the build goes through.
             $container->setParameter('app.switch', self::PLACEHOLDER);
+            $container->setParameter('app.number', '%env(int:NOWO_TEST_SWITCH)%');
         }
         $container->register('request_stack', RequestStack::class);
         $container->register('cache.app', ArrayAdapter::class);
