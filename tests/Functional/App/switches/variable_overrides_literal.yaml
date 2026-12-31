@@ -1,0 +1,8 @@
+nowo_http_hardening:
+    csp:
+        enabled: true
+
+when@variable:
+    nowo_http_hardening:
+        csp:
+            enabled: '%env(bool:NOWO_TEST_SWITCH)%'

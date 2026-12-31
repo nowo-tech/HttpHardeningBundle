@@ -26,6 +26,68 @@
 
 ## Unreleased
 
+Nothing to do when every switch of `nowo_http_hardening`, `rate_limit.rules.<name>.limit_per_minute`,
+`rate_limit.priority` and `tenant_existence_mask.priority` are literals, or a
+`%parameter%` that holds a literal. Otherwise look for `%env(` in your configuration of the bundle, and in the
+parameters it uses.
+
+**Before you deploy, check three things for each variable:**
+
+- **What starts or stops.** With `csp.report_only` at 0 the policy is enforced: the browser blocks what it only reported
+  until now. With `rate_limit.enabled` at 1 the rules start to answer 429. With `security_headers.hsts_enabled` at 0
+  `Strict-Transport-Security` is no longer sent.
+- **The variable exists in every environment.** Its value was not read until now. A variable that is not defined
+  fails when the listener is created, which is on every page (error 500). Give it a value in `.env`, or a default:
+  `%env(bool:default:app.report_only_default:CSP_REPORT_ONLY)%`.
+- **The text is a boolean.** `bool:` understands `1`, `true`, `on`, `yes` and numbers other than 0. Any other text,
+  a typing error too, means `false`, and turns off HSTS, `no_store` or the rate limit without a message.
+
+### Keys that follow the variable now
+
+| Key | Until now, with an environment variable | Now |
+| --- | --- | --- |
+| `csp.report_only` | Report only | 0 enforces the policy |
+| `csp.stamp_nonces` | Nonces stamped | 0 stops stamping them |
+| `csp.debug_relaxations` | Relaxed when `kernel.debug` is on | 0 applies the strict policy in debug too |
+| `security_headers.hsts_enabled` | Header sent | 0 stops the header |
+| `security_headers.hsts_skip_loopback` | Loopback hosts skipped | 0 sends the header there too |
+| `route_headers[].no_store` | `no-store` sent | 0 stops it for the rule |
+| `rate_limit.enabled` | **No limit at all** | 1 starts the limit |
+| `rate_limit.rules.<name>.limit_per_minute` | **Counted as 0: the rule was off** | The number applies |
+
+- To keep what you have today, write the literal of the second column (`true`; `false` for `rate_limit.enabled`; `0` for
+  `limit_per_minute`) instead of the variable.
+- `rate_limit.enabled` as a variable needs `symfony/rate-limiter`, at least one rule, and every service named in
+  `limit_provider`, whatever the variable says.
+- `limit_per_minute`: 0 turns the rule off, and so does a negative number. A negative literal is refused by the build; a
+  negative number in the variable is not. Text that is not a number fails on the first request.
+
+### Keys that need a literal
+
+The build stops with `"nowo_http_hardening.csp.enabled" must be a literal true or false` (or `must be a literal
+integer`) when one of these is an environment variable:
+
+| Key | Until now, with an environment variable | To keep it, write |
+| --- | --- | --- |
+| `security_headers.enabled`, `anonymous_session_strip.enabled`, `csp.enabled`, `public_cache.enabled`, `no_store.enabled`, `tenant_existence_mask.enabled`, `canonical_host.enabled`, `safe_urls.twig_functions`, `web_profiler.isolate_csp_handler` | On, whatever the variable said | `true` |
+| `tenant_existence_mask.priority` | 0, after the firewall: the mask had no effect | Remove the key (default 16), the mask starts to work |
+| `rate_limit.priority` | 0, after the firewall | Remove the key (default 32), or write `0` |
+
+Writing `false` where a variable was set to 0 **removes** a protection that was on until now. Do it only if you want
+that. The two priorities are refused only when their feature is on.
+`canonical_host.status_code` as a variable did not build before either.
+
+```yaml
+nowo_http_hardening:
+    csp:
+        enabled: true
+
+when@dev:
+    nowo_http_hardening:
+        csp:
+            enabled: false
+```
+
 ## To 1.10.1
 
 From **1.10.0**:

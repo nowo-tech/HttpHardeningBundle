@@ -68,6 +68,7 @@ final readonly class RateLimitSubscriber
     /**
      * @param array<string, array{path_prefixes: list<string>, path_patterns: list<string>, methods: list<string>, limit_per_minute: int}> $rules
      * @param array<string, RateLimitProviderInterface|RuleLimitProviderInterface>                                                         $limitProviders runtime limit per rule name
+     * @param bool                                                                                                                         $enabled        `rate_limit.enabled`, which may come from an environment variable
      */
     public function __construct(
         private PerMinuteRateLimiterInterface $limiter,
@@ -76,12 +77,13 @@ final readonly class RateLimitSubscriber
         private ?EventDispatcherInterface $eventDispatcher = null,
         #[SensitiveParameter]
         private string $eventKeySecret = '',
+        private bool $enabled = true,
     ) {
     }
 
     public function __invoke(RequestEvent $event): void
     {
-        if (!$event->isMainRequest()) {
+        if (!$this->enabled || !$event->isMainRequest()) {
             return;
         }
 

@@ -511,7 +511,7 @@ final class Configuration implements ConfigurationInterface
                         ->end()
                     ->end()
                     ->validate()
-                        ->ifTrue(static fn (array $rateLimit): bool => true === $rateLimit['enabled'] && [] === $rateLimit['rules'])
+                        ->ifTrue(static fn (array $rateLimit): bool => false !== $rateLimit['enabled'] && [] === $rateLimit['rules'])
                         ->thenInvalid('rate_limit.enabled requires at least one rules entry.')
                     ->end()
                 ->end()

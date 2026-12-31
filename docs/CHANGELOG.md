@@ -29,8 +29,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Switches given as an environment variable.** `csp.report_only`, `csp.stamp_nonces`, `csp.debug_relaxations`,
+  `security_headers.hsts_enabled`, `security_headers.hsts_skip_loopback`, `route_headers[].no_store` and
+  `rate_limit.enabled` accept `%env(bool:NAME)%` and follow the variable at run time. Before, the container did not
+  build (`Environment variables "bool:NAME" are never used`) or, when the application used the same expression
+  somewhere else, the value of the variable was not taken into account.
+- **`rate_limit.rules.<name>.limit_per_minute` as `%env(int:NAME)%`** follows the variable at run time, in the same way
+  (`0`, or a negative number in the variable, turns the rule off).
+- **Switches that need a literal value say so.** `security_headers.enabled`, `anonymous_session_strip.enabled`,
+  `csp.enabled`, `public_cache.enabled`, `no_store.enabled`, `tenant_existence_mask.enabled`, `canonical_host.enabled`,
+  `safe_urls.twig_functions` and `web_profiler.isolate_csp_handler` are read while the container is built: an environment
+  variable there now stops the build with a message that names the key. A literal, or a `%parameter%` that holds a
+  literal, works as before. See [UPGRADING](UPGRADING.md#unreleased).
+- **Numbers that need a literal value say so.** `tenant_existence_mask.priority` and `rate_limit.priority` as an
+  environment variable counted as `0`, after the firewall, and the range check of the first did not run. When their
+  feature is on, the build now stops with a message that names the key. `canonical_host.status_code` was already
+  refused; its message is clearer.
+
 ### Documentation
 
+- CONFIGURATION.md: [which switches accept an environment variable](CONFIGURATION.md#switches-and-environment-variables).
 - REQ-RUNTIME-004: CONFIGURATION.md lists every setting with its class and why it stays env-only. No setting is database-capable; the runtime per-rule limit stays the existing `limit_provider` hook.
 
 ## [1.10.1] - 2026-12-13

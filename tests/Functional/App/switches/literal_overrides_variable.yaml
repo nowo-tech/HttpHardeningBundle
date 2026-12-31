@@ -1,0 +1,14 @@
+nowo_http_hardening:
+    csp:
+        enabled: '%env(bool:NOWO_TEST_SWITCH)%'
+
+when@on:
+    nowo_http_hardening:
+        csp:
+            enabled: true
+            report_only: '%env(bool:NOWO_TEST_SWITCH)%'
+
+when@off:
+    nowo_http_hardening:
+        csp:
+            enabled: false
