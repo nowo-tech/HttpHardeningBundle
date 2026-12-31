@@ -3,6 +3,9 @@
 ## Table of contents
 
 - [Unreleased](#unreleased)
+- [To 1.10.2](#to-1102)
+  - [Keys that follow the variable now](#keys-that-follow-the-variable-now)
+  - [Keys that need a literal](#keys-that-need-a-literal)
 - [To 1.10.1](#to-1101)
 - [To 1.10.0](#to-1100)
   - [Deprecations (removed in 2.0)](#deprecations-removed-in-20)
@@ -25,6 +28,14 @@
 - [First install](#first-install)
 
 ## Unreleased
+
+## To 1.10.2
+
+From **1.10.1**:
+
+```bash
+composer update nowo-tech/http-hardening-bundle
+```
 
 Nothing to do when every switch of `nowo_http_hardening`, `rate_limit.rules.<name>.limit_per_minute`,
 `rate_limit.priority` and `tenant_existence_mask.priority` are literals, or a

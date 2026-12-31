@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Table of contents
 
 - [[Unreleased]](#unreleased)
+- [[1.10.2] - 2026-12-31](#1102---2026-12-31)
 - [[1.10.1] - 2026-12-13](#1101---2026-12-13)
 - [[1.10.0] - 2026-11-11](#1100---2026-11-11)
 - [[1.9.0] - 2026-11-05](#190---2026-11-05)
@@ -29,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.2] - 2026-12-31
+
 ### Fixed
 
 - **Switches given as an environment variable.** `csp.report_only`, `csp.stamp_nonces`, `csp.debug_relaxations`,
@@ -42,7 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `csp.enabled`, `public_cache.enabled`, `no_store.enabled`, `tenant_existence_mask.enabled`, `canonical_host.enabled`,
   `safe_urls.twig_functions` and `web_profiler.isolate_csp_handler` are read while the container is built: an environment
   variable there now stops the build with a message that names the key. A literal, or a `%parameter%` that holds a
-  literal, works as before. See [UPGRADING](UPGRADING.md#unreleased).
+  literal, works as before. See [UPGRADING](UPGRADING.md#to-1102).
 - **Numbers that need a literal value say so.** `tenant_existence_mask.priority` and `rate_limit.priority` as an
   environment variable counted as `0`, after the firewall, and the range check of the first did not run. When their
   feature is on, the build now stops with a message that names the key. `canonical_host.status_code` was already
@@ -327,7 +330,7 @@ Documentation: wave-1 REQ compliance (README, CONTRIBUTING, issue templates, Spe
 - `AnonymousSessionCookieStripSubscriber`: strip the session cookie on configured public GET/HEAD routes for anonymous users and set public Cache-Control.
 - Flex recipe `nowo_http_hardening.yaml` with strip disabled by default.
 
-[Unreleased]: https://github.com/nowo-tech/HttpHardeningBundle/compare/v1.10.1...HEAD
+[Unreleased]: https://github.com/nowo-tech/HttpHardeningBundle/compare/v1.10.2...HEAD
 [1.6.0]: https://github.com/nowo-tech/HttpHardeningBundle/compare/v1.5.0...v1.6.0
 [1.1.0]: https://github.com/nowo-tech/HttpHardeningBundle/compare/v1.0.4...v1.1.0
 [1.0.4]: https://github.com/nowo-tech/HttpHardeningBundle/compare/v1.0.3...v1.0.4
